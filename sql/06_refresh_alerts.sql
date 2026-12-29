@@ -13,4 +13,4 @@ SELECT alert_id, customer_id, account_id, rule, alert_type, score, risk_band,
 FROM fresh
 ON CONFLICT (alert_id) DO UPDATE SET
     score = excluded.score, risk_band = excluded.risk_band, reason = excluded.reason,
-    window_end = excluded.window_end;
+    window_start = excluded.window_start, window_end = excluded.window_end;
