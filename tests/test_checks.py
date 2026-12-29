@@ -164,3 +164,28 @@ def test_quoted_fields_and_latin1_files(pipe):
     assert pipe.rows("SELECT name, name_norm FROM aml.customers") == [
         ('Zoë "Zo" Núñez, Jr', "zoe zo nunez jr")
     ]
+
+
+def test_repeated_column_name_fails(pipe):
+    pipe.run(txns=[{}])
+    path = pipe.path / "transactions.csv"
+    header, row = path.read_text().splitlines()
+    path.write_text(f"{header},amount\n{row},99\n")
+    with pytest.raises(ValueError, match="repeats columns: amount"):
+        pipe.reload()
+
+
+def test_blank_first_line_fails(pipe):
+    pipe.run(txns=[{}])
+    path = pipe.path / "transactions.csv"
+    path.write_text("\n" + path.read_text())
+    with pytest.raises(ValueError, match="missing columns"):
+        pipe.reload()
+
+
+def test_source_row_is_the_line_in_the_file(pipe):
+    pipe.run(customers=[{"address": "1 Main St\nFlat 2"}, {"customer_id": "C2", "country": "UK"}])
+    # The header is line 1, the first customer fills lines 2 and 3
+    assert pipe.rows(
+        "SELECT source_row FROM aml.dq_issues WHERE check_name = 'INVALID_COUNTRY'"
+    ) == [(4,)]
