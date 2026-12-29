@@ -31,3 +31,7 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: ruff check . && ruff format --check .
       - run: pytest -q
+      - name: Full run on 50,000 transactions
+        run: python -m aml run
+      - name: Publish the precision and recall table
+        run: cat output/US/evaluation.md >> "$GITHUB_STEP_SUMMARY"
