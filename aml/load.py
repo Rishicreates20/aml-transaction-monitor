@@ -52,15 +52,22 @@ def read_text(path: Path) -> str:
 def stage(conn: psycopg.Connection, table: str, path: Path) -> int:
     """Copy one CSV into its staging table. Returns the number of data rows."""
     expected = COLUMNS[table]
-    reader = csv.reader(io.StringIO(read_text(path), newline=""))  # RFC 4180 quoting
+    text = read_text(path)
+    reader = csv.reader(io.StringIO(text, newline=""))  # RFC 4180 quoting
     header = [h.strip().lower() for h in next(reader, [])]
-    if header and (missing := [c for c in expected if c not in header]):
-        raise ValueError(f"{path.name} is missing columns: {', '.join(missing)}")
+    if text.strip():  # an empty file is reported below instead
+        if missing := [c for c in expected if c not in header]:
+            raise ValueError(f"{path.name} is missing columns: {', '.join(missing)}")
+        if repeated := [c for c in expected if header.count(c) > 1]:
+            raise ValueError(f"{path.name} repeats columns: {', '.join(repeated)}")
 
     rows = 0
     copy = f"COPY stg_{table} (source_row, malformed, {', '.join(expected)}) FROM STDIN"
     with conn.cursor().copy(copy) as out:
-        for row_no, row in enumerate(reader, start=2):
+        next_line = reader.line_num + 1
+        for row in reader:
+            # A quoted field can span lines, so report the line where the row starts
+            row_no, next_line = next_line, reader.line_num + 1
             if not row:  # blank line
                 continue
             record = dict(zip(header, row, strict=False))

@@ -337,3 +337,11 @@ def test_velocity_alone_never_rates_high(pipe):
     assert pipe.rows("SELECT score, risk_band FROM aml.alerts WHERE rule = 'R3 Velocity'") == [
         (70, "Medium")
     ]
+
+
+def test_refresh_updates_the_whole_alert_window(pipe):
+    pipe.run(txns=[cash("2026-10-07 12:00:00", 12000)])
+    pipe.run(txns=[cash("2026-10-07 12:00:00", 12000), cash("2026-10-07 09:00:00", 500)])
+    assert pipe.rows("SELECT window_start, window_end FROM aml.alerts") == [
+        (datetime(2026, 10, 7, 9), datetime(2026, 10, 7, 12))
+    ]
