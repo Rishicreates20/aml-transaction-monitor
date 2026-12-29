@@ -1,0 +1,67 @@
+# Every threshold lives here. load.py copies the chosen profile into the
+# rule_config table, and the SQL views read it from there with cfg('key').
+
+data:
+  seed: 42
+  customers: 500
+  accounts: 1000
+  transactions: 50000
+  days: 90
+  as_of_date: 2026-12-28      # last day of data, and "today" for SLA and KYC ages
+
+profiles:
+  US:
+    currency: USD
+    symbol: "$"
+    amount_scale: 1           # multiplies the synthetic background amounts
+    id_pattern: '^\d{3}-\d{2}-\d{4}$'
+    channels: [cash, wire, ach, card]
+    fx_to_base: {USD: 1, EUR: 1.10, GBP: 1.30, CAD: 0.72}   # illustrative, fixed rates
+    ctr:
+      period: day             # 31 CFR 1010.311/.313: over $10,000 in one business day
+      threshold: 10000
+      filing_days: 15         # calendar days after the transaction date
+      line_item_min: 0
+    business_day:
+      cutoff: "18:00"         # later transactions belong to the next business day
+      holidays: [2026-09-07, 2026-10-12, 2026-11-11, 2026-11-26, 2026-12-25, 2027-01-01]
+    r2: {min_count: 3, window_days: 7, min_amount: 5000, max_amount: 10000}
+    r3: {sigma: 3, baseline_days: 30, min_active_days: 5, min_total: 10000, merge_gap_days: 3}
+    r4:
+      ratio: 0.80
+      window_hours: 48
+      min_inflow: 5000
+      inflow_multiple: 4      # 4x the usual 48-hour inflow; banking once a week gives 3.5x
+      baseline_days: 30
+      warmup_days: 7
+    r5: {dormant_days: 60, min_amount: 5000, wake_days: 7}
+    kyc_review_months: {HIGH: 12, MEDIUM: 24, LOW: 36}      # illustrative bank policy
+    bands: {high: 75, medium: 50}
+
+  IN:
+    currency: INR
+    symbol: "₹"
+    amount_scale: 20
+    id_pattern: '^[A-Z]{5}[0-9]{4}[A-Z]$'                   # PAN
+    channels: [cash, wire, upi, card]
+    fx_to_base: {INR: 1, USD: 85, EUR: 93, GBP: 110}        # illustrative, fixed rates
+    ctr:
+      period: month           # PMLA Rules, rule 3: over 10 lakh in a calendar month
+      threshold: 1000000
+      filing_days: 15         # the 15th of the following month
+      line_item_min: 50000    # smaller entries count in the total, not in the line items
+    business_day:
+      cutoff: "18:00"
+      holidays: [2026-10-02, 2026-12-25]
+    r2: {min_count: 3, window_days: 7, min_amount: 500000, max_amount: 1000000}
+    r3: {sigma: 3, baseline_days: 30, min_active_days: 5, min_total: 200000, merge_gap_days: 3}
+    r4:
+      ratio: 0.80
+      window_hours: 48
+      min_inflow: 100000
+      inflow_multiple: 4      # 4x the usual 48-hour inflow; banking once a week gives 3.5x
+      baseline_days: 30
+      warmup_days: 7
+    r5: {dormant_days: 60, min_amount: 100000, wake_days: 7}
+    kyc_review_months: {HIGH: 24, MEDIUM: 96, LOW: 120}     # RBI KYC Direction, para 38
+    bands: {high: 75, medium: 50}
