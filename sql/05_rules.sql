@@ -130,7 +130,7 @@ WITH daily AS (
 )
 SELECT customer_id, NULL::text AS account_id, first_hit::timestamp AS window_start,
        last_hit + time '23:59:59' AS window_end, total, z,
-       -- Capped at 70: an unusual day alone is weak evidence, so it never rates High
+       -- Capped at 70: an unusual day alone is weak evidence, so it stays Medium unless the customer is rated HIGH risk
        least(70, 40 + (coalesce(z, 100) - cfg('r3.sigma'))) AS score,
        format('%s moved on %s in %s transaction(s), against a daily average of %s over %s days (%s std devs above)',
               fmt_money(total), day, n, fmt_money(mean), baseline_days, round(z, 1)) AS reason
